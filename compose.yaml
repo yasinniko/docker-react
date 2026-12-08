@@ -1,0 +1,40 @@
+services:
+  platform:
+    build: .
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  nginx:
+    image: nginx:1.28-alpine
+    depends_on: [platform]
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ["127.0.0.1:8080:8080"]
+  otel-collector:
+    image: otel/opentelemetry-collector:0.131.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    mem_limit: 128m
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.retention.time=1d"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    secrets: [grafana_password]
+    volumes:
+      - ./observability/datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./observability/dashboards.yml:/etc/grafana/provisioning/dashboards/platform.yml:ro
+      - ./observability/platform.json:/var/lib/grafana/dashboards/platform.json:ro
+    ports: ["127.0.0.1:3000:3000"]
+secrets:
+  grafana_password:
+    file: ./secrets/grafana_password

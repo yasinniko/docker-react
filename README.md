@@ -1,70 +1,32 @@
-# Getting Started with Create React App
+# Cloud Native Delivery Platform
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A Go reference service for reproducible delivery, deployment safety, and operational verification. This branch replaces the original React tutorial while preserving Git history. It is not a managed PaaS or production certification.
 
-## Available Scripts
+## Quick start
 
-In the project directory, you can run:
+Requires Go 1.25 or Docker. Run `go test -race ./...`, then `go run ./cmd/platform` and open http://localhost:8080. The service exposes /healthz, /readyz, /api/info and /metrics.
 
-### `npm start`
+## Local monitoring
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+Create a local-only Grafana password file: `mkdir -p secrets; chmod 700 secrets; (umask 022; test ! -e secrets/grafana_password && openssl rand -hex 24 > secrets/grafana_password)`. The directory is private on the host; the file must be readable by the non-root Grafana container. Do not reuse this local demo password elsewhere. Run `docker compose up --build`. The app is proxied through Nginx at http://localhost:8080; Grafana is at http://localhost:3000; Prometheus at http://localhost:9090. All published ports bind to loopback. Nginx blocks external access to /metrics. The internal collector receives best-effort OTLP/HTTP JSON spans from /api/info and prints basic trace telemetry to logs. This is a minimal custom exporter, not the OpenTelemetry SDK, distributed context propagation, or a persistent tracing backend.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Kubernetes
 
-### `npm test`
+Build `docker build -t delivery-platform:dev .` and make the image available to your cluster (for kind, `kind load docker-image delivery-platform:dev`).
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```sh
+helm lint deploy/helm/platform
+helm upgrade --install delivery-platform deploy/helm/platform -n delivery-platform --create-namespace --atomic
+kubectl -n delivery-platform rollout status deployment/delivery-platform
+kubectl -n delivery-platform port-forward svc/delivery-platform 8080:80
+helm history delivery-platform -n delivery-platform
+helm rollback delivery-platform <revision> -n delivery-platform --wait
+```
 
-### `npm run build`
+Staging and production-like values are provided for isolated namespaces. The cluster workflow uses kind, not a real production cluster. Terraform manages the Helm release against an existing Kubernetes cluster; it does not provision cloud infrastructure. Use either Helm or Terraform, not both for the same release. Set the kube context explicitly and review terraform plan before apply.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Verification
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+GitHub Actions runs Go race tests, container smoke tests, Trivy, SBOM, Helm and Terraform validation, an isolated kind rollout/rollback with k6 and a local monitoring integration check. Actual pass/fail and evidence are in Actions; thresholds are not measured results until jobs pass. Third-party actions are pinned to commit SHAs.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+See docs/architecture.md and docs/verification.md. No public deployment, real traffic, or production-readiness claim. Image digests, signed release artifacts, managed secrets, persistent tracing and public ingress/TLS remain release hardening requirements.
