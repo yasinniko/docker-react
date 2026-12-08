@@ -1,0 +1,51 @@
+name: Verification
+on:
+  push:
+    branches: [master, "feat/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test -race -cover ./...
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t delivery-platform:ci .
+      - run: |
+          docker run -d --name platform --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8080 delivery-platform:ci
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/readyz
+          curl -fsS http://localhost:8080/api/info
+          curl -fsS http://localhost:8080/metrics
+          docker stop platform
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: delivery-platform:ci
+          format: table
+          exit-code: '1'
+          severity: HIGH,CRITICAL
+      - uses: anchore/sbom-action@v0
+        with:
+          image: delivery-platform:ci
+          format: spdx-json
+          artifact-name: delivery-platform.spdx.json
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/platform
+      - run: helm template delivery-platform deploy/helm/platform
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra/terraform fmt -check -recursive
+      - run: terraform -chdir=infra/terraform init -backend=false
+      - run: terraform -chdir=infra/terraform validate
