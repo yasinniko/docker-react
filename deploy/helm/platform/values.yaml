@@ -1,0 +1,12 @@
+replicaCount: 2
+image:
+  repository: delivery-platform
+  tag: dev
+  pullPolicy: IfNotPresent
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
