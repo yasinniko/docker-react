@@ -8,7 +8,7 @@ Requires Go 1.25 or Docker. Run `go test -race ./...`, then `go run ./cmd/platfo
 
 ## Local monitoring
 
-Create a local-only Grafana password file: `mkdir -p secrets; (umask 077; openssl rand -hex 24 > secrets/grafana_password)`. Run `docker compose up --build`. The app is proxied through Nginx at http://localhost:8080; Grafana is at http://localhost:3000; Prometheus at http://localhost:9090. All published ports bind to loopback. Nginx blocks external access to /metrics. The internal collector receives best-effort OTLP/HTTP JSON spans from /api/info and prints basic trace telemetry to logs. This is a minimal custom exporter, not the OpenTelemetry SDK, distributed context propagation, or a persistent tracing backend.
+Create a local-only Grafana password file: `mkdir -p secrets; chmod 700 secrets; (umask 022; test ! -e secrets/grafana_password && openssl rand -hex 24 > secrets/grafana_password)`. The directory is private on the host; the file must be readable by the non-root Grafana container. Do not reuse this local demo password elsewhere. Run `docker compose up --build`. The app is proxied through Nginx at http://localhost:8080; Grafana is at http://localhost:3000; Prometheus at http://localhost:9090. All published ports bind to loopback. Nginx blocks external access to /metrics. The internal collector receives best-effort OTLP/HTTP JSON spans from /api/info and prints basic trace telemetry to logs. This is a minimal custom exporter, not the OpenTelemetry SDK, distributed context propagation, or a persistent tracing backend.
 
 ## Kubernetes
 

@@ -31,7 +31,7 @@ func withTracing(next http.Handler, endpoint string) http.Handler {
   }
  }()
  return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-  if r.URL.Path != "/api/info" {next.ServeHTTP(w,r);return}
+  if r.Method != http.MethodGet || r.URL.Path != "/api/info" {next.ServeHTTP(w,r);return}
   var traceID [16]byte
   var spanID [8]byte
   if _,err:=rand.Read(traceID[:]);err!=nil {next.ServeHTTP(w,r);return}

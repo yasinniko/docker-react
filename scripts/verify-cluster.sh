@@ -16,6 +16,7 @@ curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/a
 grep -q candidate evidence/candidate.json
 k6 run --summary-export evidence/k6.json tests/load/smoke.js
 kill "$pf" || true
+wait "$pf" 2>/dev/null || true
 helm rollback delivery-platform 1 -n production-like --wait --timeout 120s
 kubectl -n production-like rollout status deployment/delivery-platform --timeout=120s
 kubectl -n production-like port-forward svc/delivery-platform 8080:80 > evidence/rollback-forward.txt 2>&1 &
