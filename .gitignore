@@ -5,3 +5,5 @@
 .env
 coverage.out
 /bin/
+/secrets/
+evidence/

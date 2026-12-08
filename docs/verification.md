@@ -1,11 +1,7 @@
 # Verification gates
 
-- Go: gofmt, go vet, go test -race -cover ./...
-- Container: build image, start with --read-only --cap-drop ALL --security-opt no-new-privileges, request /readyz and /api/info.
-- Helm: lint, template, deploy in a disposable cluster, exercise rollout and rollback; capture logs and revisions.
-- Terraform: fmt -check -recursive, init -backend=false, validate; plan only with explicit cluster context.
-- Observability: generate traffic, confirm Prometheus target is up and Grafana shows non-empty series.
-- Load: run k6 smoke profile and preserve raw output, environment and commit SHA.
-- Supply chain: scan the image, generate SBOM, pin base image digests, sign published artifacts.
+The CI workflow runs Go vet and race/coverage tests; container build and smoke checks, Trivy and SBOM generation; Helm lint and template and Terraform validation; kind deployment in staging and production-like namespaces, candidate rollout, k6 and rollback; and Compose checks for Nginx, Grafana, Prometheus and collector telemetry.
 
-No gate is considered passed solely because configuration exists. Store measured evidence with each release. Do not publish production credentials or state.
+Evidence artifacts are attached to the workflow run. A configured job is not a passing job. Local scripts require Docker, kind, Helm, kubectl, k6, curl, jq and openssl as appropriate. The load test targets p95 < 200 ms and error rate < 1%; results are specific to the runner environment. No claim is made about zero-downtime under sustained concurrent traffic.
+
+Release gates still include image digest pinning, signed artifacts, a real environment threat model and a deployment-specific secret manager. No production cluster is accessed by CI.

@@ -64,7 +64,7 @@ func (a *application) handler() http.Handler {
 func main(){
  logger:=slog.New(slog.NewJSONHandler(os.Stdout,nil))
  a:=&application{}
- server:=&http.Server{Addr:":8080",Handler:a.handler(),ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:15*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:1<<20}
+ server:=&http.Server{Addr:":8080",Handler:withTracing(a.handler(),os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")),ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:15*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:1<<20}
  ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer stop()
  errCh:=make(chan error,1)
  a.ready.Store(true)
